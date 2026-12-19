@@ -193,8 +193,8 @@ class Stripe
      * Create a Stripe Checkout session and return a redirect response to its URL.
      *
      * `price_data.unit_amount` values are normalized to the smallest currency
-     * unit: decimal values are converted per currency (zero-decimal currencies
-     * such as JPY are not multiplied), integer-like values pass through unchanged. Line items that use a Stripe Price ID (`price` key,
+     * unit: decimal values are converted per currency (see toMinorUnits()),
+     * integer-like values pass through unchanged. Line items that use a Stripe Price ID (`price` key,
      * no `price_data`) are forwarded untouched. `success_url` and `cancel_url`
      * are always overwritten with the package's named routes; any `metadata`
      * is forwarded as route parameters on those URLs.
@@ -264,7 +264,7 @@ class Stripe
      * The coupon holds no per-customer state — it is a throwaway discount
      * definition applied to one Checkout Session's first invoice.
      *
-     * @param  float   $amountOff  Discount in the major unit (e.g. 23.50, or 500 for JPY).
+     * @param  float   $amountOff  Discount in the major unit (e.g. 23.50, 500 for JPY, or 23.500 for KWD).
      * @param  string  $currency   ISO currency; must match the subscription's currency.
      * @return string  The created coupon id.
      */
@@ -423,10 +423,16 @@ class Stripe
      * Convert a major-unit amount (e.g. "1,234.56") to an integer in the
      * currency's minor unit, as the Stripe API expects.
      *
-     * Commas are stripped. Zero-decimal currencies use a multiplier of 1; every
-     * other currency uses 100. The input is always treated as a major-unit
-     * amount, so toMinorUnits(1050, 'myr') is 105000. The currency compare is
-     * case-insensitive.
+     * Commas are stripped. Zero-decimal currencies use a multiplier of 1,
+     * three-decimal currencies 1000, every other currency 100. The input is
+     * always treated as a major-unit amount, so toMinorUnits(1050, 'myr') is
+     * 105000. The currency compare is case-insensitive.
+     *
+     * Stripe requires the last digit of a three-decimal amount to be 0, so those
+     * are rounded to the nearest ten: 5.124 KWD is 5120, 5.125 KWD is 5130. See
+     * "Three-decimal currencies" in the 2024-06-01 copy of Stripe's page, which
+     * the live page no longer carries:
+     * https://web.archive.org/web/20240601053817/https://docs.stripe.com/currencies
      *
      * Per https://docs.stripe.com/currencies: the zero-decimal list below is the
      * set the API expects without multiplication. ISK and UGX are zero-decimal in
@@ -445,8 +451,17 @@ class Stripe
             'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
         ];
 
+        $threeDecimal = ['BHD', 'JOD', 'KWD', 'OMR', 'TND'];
+
         $clean = str_replace(',', '', (string) $amount);
-        $multiplier = in_array(strtoupper($currency), $zeroDecimal, true) ? 1 : 100;
+        $code = strtoupper($currency);
+
+        if (in_array($code, $threeDecimal, true)) {
+            // The inner round drops float noise (1.005 * 1000 is 1004.999...).
+            return (int) round(round(((float) $clean) * 1000, 3) / 10) * 10;
+        }
+
+        $multiplier = in_array($code, $zeroDecimal, true) ? 1 : 100;
 
         return (int) round(((float) $clean) * $multiplier);
     }
