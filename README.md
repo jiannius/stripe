@@ -112,16 +112,19 @@ Returns a Laravel `RedirectResponse` to the Stripe-hosted checkout page.
 | `"15.00"`, `"15.5"` | `1500`, `1550` | Decimal values are converted to the currency's minor unit (x100 for most currencies) |
 | `1500`, `"1500"` | `1500` | Integer (smallest currency unit) passed through |
 
-Conversion is currency-aware: for zero-decimal currencies (JPY, KRW, etc.) a decimal such as `"1,000.00"` becomes `1000`, not `100000`. Integer inputs are never converted.
+Conversion is currency-aware: for zero-decimal currencies (JPY, KRW, etc.) a decimal such as `"1,000.00"` becomes `1000`, not `100000`; for three-decimal currencies (BHD, JOD, KWD, OMR, TND) `"10.00"` becomes `10000`. Integer inputs are never converted.
 
 To convert a major-unit amount yourself, use `toMinorUnits()`:
 
 ```php
 app('stripe')->toMinorUnits('1,234.56', 'MYR'); // 123456
 app('stripe')->toMinorUnits('1,000.00', 'jpy'); // 1000
+app('stripe')->toMinorUnits('5.125', 'KWD');    // 5130
 ```
 
 The input is always treated as a major-unit amount, and the currency compare is case-insensitive. `createOnceCoupon()` uses the same conversion.
+
+Stripe requires the last digit of a three-decimal amount to be `0`, so `toMinorUnits()` rounds these to the nearest ten. An integer `unit_amount` is passed through as it is, so it must already end in `0`.
 
 ### Using an existing Stripe Price ID
 
