@@ -124,7 +124,9 @@ app('stripe')->toMinorUnits('5.125', 'KWD');    // 5130
 
 The input is always treated as a major-unit amount, and the currency compare is case-insensitive. `createOnceCoupon()` uses the same conversion.
 
-Stripe requires the last digit of a three-decimal amount to be `0`, so `toMinorUnits()` rounds these to the nearest ten. An integer `unit_amount` is passed through as it is, so it must already end in `0`.
+Stripe's last documented rule is that a three-decimal amount must end in `0`, so `toMinorUnits()` rounds these to the nearest ten. An integer `unit_amount` is passed through as it is, so it must already end in `0`. The rounding applies to the unit price: to work out a line total, multiply `toMinorUnits($unit, $currency)` by the quantity.
+
+**Upgrading with three-decimal currencies:** earlier versions sent these amounts at a tenth of their value. Remove any x10 workaround in your app, or it will charge ten times too much. Open Checkout Sessions, subscriptions and coupons created before the upgrade keep their old amounts in Stripe.
 
 ### Using an existing Stripe Price ID
 
